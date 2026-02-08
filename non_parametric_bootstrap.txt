@@ -1,0 +1,151 @@
+##################################################################
+### Exercise 1
+##################################################################
+
+conv=c(65, 79, 90, 75, 61, 85, 92, 80, 91, 75)
+new=c(95, 98, 73, 79, 84, 81, 98, 90, 83, 88, 97)
+
+nconv=length(conv); nnew=length(new);nboot=10000
+mconvb=numeric(nboot)
+mnewb=numeric(nboot)
+difmb=numeric(nboot)
+
+## We need this for computing bootstrap-t CI
+tcb=numeric(nboot)
+tnb=numeric(nboot)
+tdifb=numeric(nboot)
+
+thconv=mean(conv)
+sdconv<-sqrt(var(conv)/nconv)
+
+thnew=mean(new)
+sdnew<-sqrt(var(new)/nnew)
+
+thdif=mean(new)-mean(conv)
+sddif<-sqrt(var(new)/nnew+var(conv)/nconv)
+
+set.seed(4563)
+### Bootstrap samples
+##
+for(i in 1:nboot){
+  convb=sample(conv,nconv,replace=T)
+  newb=sample(new,nnew,replace=T)
+  mconvb[i]=mean(convb)
+  mnewb[i]=mean(newb) 
+  difmb[i]=mean(newb)-mean(convb)
+  
+  ## This is for bootstrap-t
+  sdconvb=sqrt(var(convb)/nconv)
+  sdnewb=sqrt(var(newb)/nnew)
+  sdthdifb=sqrt(var(newb)/nnew+var(convb)/nconv)
+  tcb[i]=(mconvb[i]-thconv)/sdconvb
+  tnb[i]=(mnewb[i]-thnew)/sdnewb
+  tdifb[i]=(difmb[i]-thdif)/sdthdifb
+}
+
+hist(mnewb)
+### 95% CI quantile method
+##
+quantile(mnewb,c(.025,.975))
+quantile(mconvb,c(.025,.975))
+quantile(difmb,c(.025,.975))
+
+## The values are,
+## New:   82.9   92.45
+## Conv:  72.9   85.2
+## Dif:   0.76   16.58
+
+### 95% CI simple method
+## 
+2*thnew-quantile(mnewb,c(.025,.975))   
+2*thconv-quantile(mconvb,c(.025,.975))
+2*thdif-quantile(difmb,c(.025,.975))
+
+## The values are,
+## New:   83.18   92.72
+## Conv:  73.4   85.7
+## Dif:   0.45   16.27
+
+### 95% CI bootstrap-t method
+##
+thnew+sdnew*quantile(tnb,c(.025,.975))
+thconv+sdconv*quantile(tcb,c(.025,.975))
+thdif+sddif*quantile(tdifb,c(.025,.975))
+
+## The values are,
+## New:   82.07 93.87
+## Conv:  72.36 88.21
+## Dif:   -0.97 17.16
+
+### The results can be compared
+### with those obtained with t-tests
+t.test(new)
+t.test(conv)
+t.test(new,conv)
+
+#T-test 
+var(new);var(conv)
+s1=sd(new);s2=sd(conv)
+n1=length(new);n2=length(conv)
+m1=mean(new);m2=mean(conv)
+se <- sqrt((s1^2/n1) + (s2^2/n2))
+df <- ( (s1^2/n1 + s2^2/n2)^2 )/( (s1^2/n1)^2/(n1-1) + (s2^2/n2)^2/(n2-1) )
+t <- (m1-m2)/se
+c(m1-m2, se, t, 2*pt(-abs(t),df))
+
+##################################################################
+### Exercise 2
+##################################################################
+
+km=c(37388, 44758, 45833, 30862, 31705, 34010)
+price=c(14636, 14122, 14016, 15590, 15568, 14718)
+
+fit=lm(price ~ km)
+summary(fit)
+plot(km,price)
+abline(fit)
+pr=predict(fit,newdata=data.frame(km=c(50000)),se.fit=T)
+pr
+
+n=length(km)
+a=summary(fit)$coefficients[1] 
+b=summary(fit)$coefficients[2]
+
+theta=pr$fit
+sdtheta=pr$se.fit
+
+### We are going to bootstrap the residuals
+## 
+res=residuals(fit)
+
+nb=10000; tb=numeric(nb); predb=numeric(nb)
+for(i in 1:nb){ 
+  rb=sample(res,n,replace=T)
+  priceb=a+b*km+rb
+  fitb=lm(priceb ~ km) 
+  prb=predict(fitb,newdata=data.frame(km=c(50000)),se.fit=T)
+  predb[i]=prb$fit 
+  tb[i]=(prb$fit-theta)/prb$se.fit
+  }
+
+hist(predb)
+### 95% CI quantile method
+##
+quantile(predb,c(.025,.975))
+
+## The CI is,
+## 13084.17  13863.25   
+
+### 95% CI simple method
+## 
+2*theta-quantile(predb,c(.025,.975))   
+
+## The CI is,
+## 13991.03  13211.95
+
+### 95% CI bootstrap-t method
+##
+theta+sdtheta*quantile(tb,c(.025,.975))
+
+## The CI is,
+## 12798.7  14327.23

@@ -1,0 +1,59 @@
+x<-c(rep(1,11),rep(2,13),rep(3,5),rep(4,1),rep(5,1),rep(7,2))
+n<-length(x)
+sum(x)
+mean(x)
+
+#Data distribution
+TruncPoisson<-function(lambda){
+  (exp(-lambda)*(lambda^x))/(factorial(x)*(1-exp(-lambda)))
+}
+
+#Maximum likelihood estimation
+#Minus Log-likelihood
+mllike<-function(lambda){
+  -(sum(log(TruncPoisson(lambda))))
+}
+nlm(mllike,0.1, hessian=TRUE)
+
+mle<-nlm(mllike,0.1, hessian=TRUE)$estimate
+se<-solve(nlm(mllike,0.1,hessian=TRUE)$hessian)^.5
+c(mle,se)
+
+f<-function(y){y/(1-exp(-y))-mean(x)}
+mle1<-uniroot(f, interval=c(0.1,20))$root
+mle1
+
+
+####
+#Ex3
+N<-n/(1-exp(-mle))
+exp(-mle)
+6/39
+
+f<-function(y){exp(-2*y)*n^2/(1-exp(-y))^4}
+f(mle)
+var<-f(mle)*se^2
+CIL<-N-1.96*sqrt(var)
+CIU<-N+1.96*sqrt(var)
+c(CIL,N,CIU)
+
+####Bootstrap
+library("truncdist")
+
+f<-function(y){y/(1-exp(-y))-mean(sample)}
+n = length(x)
+
+# Perform 10000 bootstrap simulations
+nsim=10000
+N_est = numeric(nsim)
+for (i in 1:nsim) {
+  sample = rtrunc(100,"pois",a=0,b=Inf,lambda=mle)
+  lambda_hat=uniroot(f, interval=c(0.1,20))$root
+  N_est[i]=n/(1-exp(-lambda_hat))
+}
+hist(sample)
+hist(N_est)
+mean(N_est)
+sd(N_est)
+quantile(N_est,probs=c(0.025,0.975))
+summary(N_est)

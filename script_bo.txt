@@ -1,0 +1,167 @@
+
+# READ AND CLEAN THE DATA ------------------------------------------------------------------------------------
+
+# We read the data, we define the years and the number of matches per year
+DADES = read.csv("NBA_dataset_2.csv", header = TRUE, sep=';', encoding = "UTF-8")
+
+# We define some variables and constant values that we will use during the execution
+num_samples = 10000
+sample_size = length(DADES$OffRtg)
+num_teams = 30
+num_seasons = 5
+max_category = max(DADES$Playoffs)
+
+
+
+### DATA PREVISUALITZATION + HIPOTESIS -------------------------------------------------------------------
+
+# We fit our 3 models to predict the position, each one with one of our parameters
+Offregresion = lm(OffRtg~POS, data=DADES)
+Defregresion = lm(DefRtg~POS, data=DADES)
+Netregresion = lm(NetRtg~POS, data=DADES)
+
+# We plot the 3 ratings of each teams sorted by its position and the regresion line
+summary(Offregresion)
+plot(DADES$OffRtg ~ DADES$POS,type='p',col='Blue',xlab='Position',ylab='Offensive Rating')
+abline(Oregresion)
+
+summary(Defregresion)
+plot(DADES$DefRtg ~ DADES$POS,type='p',col='Blue',xlab='Position',ylab='Defensive Rating')
+abline(Dregresion)
+
+summary(Nregresion)
+plot(DADES$NetRtg ~ DADES$POS,type='p',col='Blue',,xlab='Position',ylab='Net Rating')
+
+abline(Netregresion)
+
+## WE CHOOSE NET RATING!
+
+# We boxplot it
+boxplot(DADES$NetRtg, horizontal = TRUE)
+stripchart(DADES$NetRtg, method = "jitter", pch = 19, add = TRUE, col = "blue")
+
+# We get the five higher and lower values
+sorted_data = sort(DADES$NetRtg,decreasing = TRUE,index.return=FALSE)
+top = sorted_data[1:10]; top
+low = sorted_data[(sample_size-10):sample_size];low
+
+# We compute the mean and the variance of the data to compute a basic CI for the mean
+i_mean = mean(DADES$NetRtg)
+print("Initial mean")
+i_mean
+i_sd = sd(DADES$NetRtg)
+print("Standard desviation:")
+i_sd
+
+# Quick parametric bootstrap for the mean
+bootstrap_mean = c()
+bootstrap_var = c()
+resultats = shapiro.test(DADES$NetRtg)
+print(resultats)
+if(resultats$p.value > 0.05){
+  print("NORMALITY!")
+} else{
+  print("NOT A NORMAL DISTRIBUTION!")
+}
+for(j in c(1:num_samples)){
+  samples = rnorm(sample_size,i_mean,i_sd)
+  bootstrap_mean[j] = mean(samples)
+  bootstrap_var[j] = var(samples)
+}
+print("Quick parametic bootstrap")
+print(quantile(bootstrap_mean, probs = c(0.025, 0.975)))
+
+# Quick non-parametric bootstrap for the mean
+bootstrap_mean2 = c()
+bootstrap_var2 = c()
+for(j in c(1:num_samples)){
+  samples = sample(DADES$NetRtg,sample_size,replace=T)
+  bootstrap_mean2[j] = mean(samples)
+}
+print("Quick non-parametic bootstrap")
+print(quantile(bootstrap_mean2, probs = c(0.025, 0.975)))
+
+
+
+### 2nd BOOTSTRAP -------------------------------------------------------------------------------
+
+# We split our data in funtion of the playoffs attibute and we check it's normality 
+for(i in c(1:max_category)){
+  data2 <- DADES[DADES$Playoffs == i, ]
+  data3 = data2$NetRtg
+  resultats = shapiro.test(data3)
+  if(resultats$p.value > 0.05){
+    print(i)
+    print("NORMALITY!")
+  } else{
+    print(i)
+    print("NOT A NORMAL DISTRIBUTION!")
+  }
+  print(resultats)
+  print("--------------------------------------")
+}
+# We obtain the following conclusion, 2 and 4 follow a normal distribution and we will bootstrap them
+normal = c(2,4)
+num_normals = length(normal)
+
+
+### PARAMETRIC BOOTSTRAP -------------------------------------------------------------------------------
+
+i_mean = c()
+i_var = c()
+for(i in c(num_normals:1)){
+  data2 <- DADES[DADES$Playoffs == normal[i], ]
+  i_mean[i] = mean(data2$NetRtg)
+  i_sd[i] = sd(data2$NetRtg)
+}
+
+bootstrap_min = matrix(0,num_normals,num_samples)
+bootstrap_max = matrix(0,num_normals,num_samples)
+for(i in c(num_normals:1)){
+  for(j in c(1:num_samples)){
+    samples = rnorm(sample_size,i_mean[i],i_sd[i])
+    interval = unname(quantile(samples, probs = c(0.025, 0.975)))
+    bootstrap_min[i,j] = interval[1]
+    bootstrap_max[i,j] = interval[2]
+  }
+}
+for(i in c(num_normals:1)){
+  print('-------------')
+  print("Group:")
+  print(normal[i])
+  print("min:")
+  print(mean(bootstrap_min[i,]))
+  print("max:")
+  print(mean(bootstrap_max[i,]))
+}
+
+
+
+### NON-PARAMETRIC BOOTSTRAP ---------------------------------------------------------------------------
+bootstrap_min2 = matrix(0,num_normals,num_samples)
+bootstrap_max2 = matrix(0,num_normals,num_samples)
+for(i in c(num_normals:1)){  
+  for(j in c(1:num_samples)){
+    data4 <- DADES[DADES$Playoffs == normal[i], ]
+    data5 <- data4$NetRtg
+    samples = sample(data5,sample_size,replace=T)
+    interval = unname(quantile(samples, probs = c(0.025, 0.975)))
+    bootstrap_min2[i,j] = interval[1]
+    bootstrap_max2[i,j] = interval[2]
+  }
+}
+
+for(i in c(num_normals:1)){
+  print('-------------')
+  print("Group:")
+  print(normal[i])
+  print("min:")
+  print(mean(bootstrap_min2[i,]))
+  print("max:")
+  print(mean(bootstrap_max2[i,]))
+}
+
+
+### 3rd BOOTSTRAP ------------------------------------------------------------------------------------
+
+# Regression slope, intercept and rho !!!
